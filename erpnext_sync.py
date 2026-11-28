@@ -88,7 +88,12 @@ def pull_process_and_push_data(device, device_attendance_logs=None):
     attendance_success_logger = setup_logger(attendance_success_log_file, '/'.join([config.LOGS_DIRECTORY, attendance_success_log_file])+'.log')
     attendance_failed_logger = setup_logger(attendance_failed_log_file, '/'.join([config.LOGS_DIRECTORY, attendance_failed_log_file])+'.log')
     if not device_attendance_logs:
-        device_attendance_logs = get_all_attendance_from_device(device['ip'], device_id=device['device_id'], clear_from_device_on_fetch=device['clear_from_device_on_fetch'])
+        device_attendance_logs = get_all_attendance_from_device(
+            device['ip'],
+            device_id=device['device_id'],
+            clear_from_device_on_fetch=device['clear_from_device_on_fetch'],
+            password=device.get('password')
+        )
         if not device_attendance_logs:
             return
 
@@ -163,9 +168,18 @@ def get_last_checkin_timestamp_from_erpnext(device_id):
     return None
 
 
-def get_all_attendance_from_device(ip, port=4370, timeout=30, device_id=None, clear_from_device_on_fetch=False):
+def get_all_attendance_from_device(ip, port=4370, timeout=60, device_id=None, clear_from_device_on_fetch=False, password=None):
     #  Sample Attendance Logs [{'punch': 255, 'user_id': '22', 'uid': 12349, 'status': 1, 'timestamp': datetime.datetime(2019, 2, 26, 20, 31, 29)},{'punch': 255, 'user_id': '7', 'uid': 7, 'status': 1, 'timestamp': datetime.datetime(2019, 2, 26, 20, 31, 36)}]
-    zk = ZK(ip, port=port, timeout=timeout)
+    # password: communication password (int, str, or None). Empty string or None means no password.
+    zk_kwargs = {
+        'port': port,
+        'timeout': timeout,
+        'force_udp': True,
+        'ommit_ping': True
+    }
+    if password not in (None, '', 0, '0'):
+        zk_kwargs['password'] = password
+    zk = ZK(ip, **zk_kwargs)
     conn = None
     attendances = []
     try:
